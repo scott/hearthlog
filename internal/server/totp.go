@@ -32,12 +32,16 @@ var totpStepTmpl = template.Must(template.New("totp-step").Parse(`<!DOCTYPE html
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
 </head>
 <body class="login-body">
 <main class="login-card">
 <div class="login-brand">
+<div class="login-brand-left">
 <span class="brand-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 2.5H6V10.5H13.5V13.5H3V2.5Z" fill="#fff"/><rect x="8" y="6" width="5.5" height="2.4" rx="1" fill="#b7dcff"/></svg></span>
 <h1>Ledge</h1>
+</div>
+<button type="button" id="btn-theme-toggle" class="btn-secondary theme-toggle" data-theme-toggle aria-label="Toggle light theme" aria-pressed="false" title="Switch to light theme"><svg class="theme-icon theme-icon-sun" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="theme-icon theme-icon-moon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="theme-toggle-text" aria-hidden="true"><span class="theme-label-light">Light</span><span class="theme-label-dark">Dark</span></span></button>
 </div>
 <div class="step-pills" aria-hidden="true"><span class="step-bar step-on"></span><span class="step-bar step-on"></span></div>
 <h2 class="login-step-title">{{.Heading}}</h2>
