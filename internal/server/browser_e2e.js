@@ -1032,6 +1032,50 @@ async function main() {
     }
     if (focused !== openMatch[1]) throw new Error('no-js focus ' + focused + ' wanted ' + openMatch[1]);
 
+    say('STEP theme-toggle');
+    await waitIdle(send, session);
+    const initialTheme = await ev(send, session, `({
+      attr: document.documentElement.getAttribute('data-theme'),
+      pressed: document.getElementById('btn-theme-toggle')?.getAttribute('aria-pressed'),
+      bg: getComputedStyle(document.body).backgroundColor
+    })`);
+    if (initialTheme.attr !== 'dark' || initialTheme.pressed !== 'false' || initialTheme.bg !== 'rgb(17, 21, 39)') {
+      throw new Error('unexpected initial dark theme: ' + JSON.stringify(initialTheme));
+    }
+    await domClick(send, session, '#btn-theme-toggle');
+    const lightTheme = await ev(send, session, `({
+      attr: document.documentElement.getAttribute('data-theme'),
+      pressed: document.getElementById('btn-theme-toggle')?.getAttribute('aria-pressed'),
+      stored: localStorage.getItem('ledge_theme'),
+      bg: getComputedStyle(document.body).backgroundColor,
+      fg: getComputedStyle(document.body).color
+    })`);
+    if (lightTheme.attr !== 'light' || lightTheme.pressed !== 'true' || lightTheme.stored !== 'light' || lightTheme.bg !== 'rgb(243, 246, 250)') {
+      throw new Error('light theme did not apply: ' + JSON.stringify(lightTheme));
+    }
+    await send('Page.navigate', { url: BASE + '/errors' }, session);
+    await waitFn(send, session, `document.getElementById('errors-page') && document.getElementById('btn-theme-toggle') ? 'ok' : ''`);
+    const persistedTheme = await ev(send, session, `({
+      attr: document.documentElement.getAttribute('data-theme'),
+      pressed: document.getElementById('btn-theme-toggle')?.getAttribute('aria-pressed'),
+      bg: getComputedStyle(document.body).backgroundColor
+    })`);
+    if (persistedTheme.attr !== 'light' || persistedTheme.pressed !== 'true' || persistedTheme.bg !== 'rgb(243, 246, 250)') {
+      throw new Error('light theme did not persist across navigation: ' + JSON.stringify(persistedTheme));
+    }
+    await domClick(send, session, '#btn-theme-toggle');
+    const darkAgain = await ev(send, session, `({
+      attr: document.documentElement.getAttribute('data-theme'),
+      pressed: document.getElementById('btn-theme-toggle')?.getAttribute('aria-pressed'),
+      stored: localStorage.getItem('ledge_theme'),
+      bg: getComputedStyle(document.body).backgroundColor
+    })`);
+    if (darkAgain.attr !== 'dark' || darkAgain.pressed !== 'false' || darkAgain.stored !== 'dark' || darkAgain.bg !== 'rgb(17, 21, 39)') {
+      throw new Error('dark theme toggle back failed: ' + JSON.stringify(darkAgain));
+    }
+    await send('Page.navigate', { url: BASE + '/investigate' }, session);
+    await waitFn(send, session, `document.getElementById('btn-search') ? 'ok' : ''`);
+
     say('STEP session-expired');
     await waitIdle(send, session);
     const second = await fetch(BASE + '/login', {

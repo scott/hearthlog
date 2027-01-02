@@ -266,7 +266,7 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) {
 
 	mime := ""
 	switch path {
-	case "htmx.min.js", "app.js", "admin.js", "passkey.js":
+	case "htmx.min.js", "app.js", "admin.js", "passkey.js", "theme.js":
 		mime = "application/javascript"
 	case "style.css":
 		mime = "text/css"

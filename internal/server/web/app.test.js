@@ -1884,3 +1884,95 @@ test('12h preset auto-searches and UTC calendar/time picker updates from/to clea
   assert.strictEqual(env.elements['time-picker-popover'], undefined);
   assert.strictEqual(submittedIntents.length, 3);
 });
+
+test('theme.js defaults to dark, toggles light/dark, persists, syncs tabs, and fails safely', () => {
+  const THEME_PATH = 'internal/server/web/theme.js';
+  const src = fs.readFileSync(THEME_PATH, 'utf8');
+
+  function makeThemeEnv(opts) {
+    const store = Object.create(null);
+    if (opts && opts.initial !== undefined) store.ledge_theme = opts.initial;
+    const rootAttrs = Object.create(null);
+    const btnAttrs = Object.create(null);
+    const btn = {
+      parentNode: null,
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(btnAttrs, k) ? btnAttrs[k] : null; },
+      setAttribute(k, v) { btnAttrs[k] = String(v); }
+    };
+    btnAttrs['data-theme-toggle'] = '';
+    const childSvg = {
+      parentNode: btn,
+      getAttribute() { return null; }
+    };
+    const docListeners = {};
+    const winListeners = {};
+    const doc = {
+      readyState: (opts && opts.readyState) || 'loading',
+      documentElement: {
+        setAttribute(k, v) { rootAttrs[k] = String(v); },
+        getAttribute(k) { return rootAttrs[k] || null; }
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-theme-toggle]') return opts && opts.hideBtnBeforeReady && doc.readyState === 'loading' ? [] : [btn];
+        return [];
+      },
+      addEventListener(ev, cb) { (docListeners[ev] = docListeners[ev] || []).push(cb); }
+    };
+    const localStorage = opts && opts.throwStorage ? {
+      getItem() { throw new Error('blocked'); },
+      setItem() { throw new Error('blocked'); }
+    } : {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem(k, v) { store[k] = String(v); }
+    };
+    const win = {
+      localStorage,
+      addEventListener(ev, cb) { (winListeners[ev] = winListeners[ev] || []).push(cb); }
+    };
+    const sandbox = { document: doc, window: win };
+    vm.runInNewContext(src, sandbox);
+    return { store, rootAttrs, btnAttrs, btn, childSvg, doc, docListeners, winListeners };
+  }
+
+  // 1. Empty storage defaults to dark; clicking child SVG switches to light and persists.
+  const e1 = makeThemeEnv({ readyState: 'complete' });
+  assert.strictEqual(e1.rootAttrs['data-theme'], 'dark');
+  assert.strictEqual(e1.btnAttrs['aria-pressed'], 'false');
+  assert.strictEqual(e1.btnAttrs.title, 'Switch to light theme');
+  e1.docListeners.click[0]({ target: e1.childSvg });
+  assert.strictEqual(e1.rootAttrs['data-theme'], 'light');
+  assert.strictEqual(e1.btnAttrs['aria-pressed'], 'true');
+  assert.strictEqual(e1.btnAttrs.title, 'Switch to dark theme');
+  assert.strictEqual(e1.store.ledge_theme, 'light');
+  // Toggle back to dark.
+  e1.docListeners.click[0]({ target: e1.btn });
+  assert.strictEqual(e1.rootAttrs['data-theme'], 'dark');
+  assert.strictEqual(e1.btnAttrs['aria-pressed'], 'false');
+  assert.strictEqual(e1.store.ledge_theme, 'dark');
+
+  // 2. Stored light applies immediately in <head> before DOMContentLoaded, then syncs buttons when ready.
+  const e2 = makeThemeEnv({ initial: 'light', readyState: 'loading', hideBtnBeforeReady: true });
+  assert.strictEqual(e2.rootAttrs['data-theme'], 'light');
+  assert.strictEqual(e2.btnAttrs['aria-pressed'], undefined);
+  e2.doc.readyState = 'interactive';
+  e2.docListeners.DOMContentLoaded[0]();
+  assert.strictEqual(e2.btnAttrs['aria-pressed'], 'true');
+  assert.strictEqual(e2.btnAttrs.title, 'Switch to dark theme');
+
+  // 3. Untrusted storage values normalize to dark.
+  const e3 = makeThemeEnv({ initial: '"><script>alert(1)</script>', readyState: 'complete' });
+  assert.strictEqual(e3.rootAttrs['data-theme'], 'dark');
+
+  // 4. Cross-tab storage sync updates theme and ignores unrelated keys.
+  e1.winListeners.storage[0]({ key: 'other_key', newValue: 'light' });
+  assert.strictEqual(e1.rootAttrs['data-theme'], 'dark');
+  e1.winListeners.storage[0]({ key: 'ledge_theme', newValue: 'light' });
+  assert.strictEqual(e1.rootAttrs['data-theme'], 'light');
+  assert.strictEqual(e1.btnAttrs['aria-pressed'], 'true');
+
+  // 5. Blocked localStorage fails safely and still toggles in-memory.
+  const e4 = makeThemeEnv({ throwStorage: true, readyState: 'complete' });
+  assert.strictEqual(e4.rootAttrs['data-theme'], 'dark');
+  e4.docListeners.click[0]({ target: e4.btn });
+  assert.strictEqual(e4.rootAttrs['data-theme'], 'light');
+});

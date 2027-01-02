@@ -566,3 +566,92 @@ func TestInvestigate12hPresetAndTimePickerControls(t *testing.T) {
 		t.Fatalf("open 12h view: status=%d body=%s", code, openBody)
 	}
 }
+
+func TestThemeAssetToggleAndLightCSS(t *testing.T) {
+	_, ts, readTok, _, _ := newTestApp(t)
+	origin := "http://" + ts.Listener.Addr().String()
+
+	// 1. /assets/theme.js is served publicly with application/javascript and strict CSP.
+	jsResp, err := ts.Client().Get(origin + "/assets/theme.js")
+	if err != nil {
+		t.Fatalf("GET /assets/theme.js: %v", err)
+	}
+	jsBody, _ := io.ReadAll(jsResp.Body)
+	jsResp.Body.Close()
+	if jsResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /assets/theme.js: status=%d want 200", jsResp.StatusCode)
+	}
+	if ct := jsResp.Header.Get("Content-Type"); ct != "application/javascript" {
+		t.Fatalf("GET /assets/theme.js: Content-Type=%q want application/javascript", ct)
+	}
+	if !strings.Contains(jsResp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Fatalf("GET /assets/theme.js: missing strict CSP")
+	}
+	for _, want := range []string{"ledge_theme", "data-theme", "data-theme-toggle"} {
+		if !strings.Contains(string(jsBody), want) {
+			t.Fatalf("theme.js missing %q", want)
+		}
+	}
+
+	// 2. style.css defines light theme tokens and toggle styling cleanly.
+	cssResp, err := ts.Client().Get(origin + "/assets/style.css")
+	if err != nil {
+		t.Fatalf("GET /assets/style.css: %v", err)
+	}
+	cssBytes, _ := io.ReadAll(cssResp.Body)
+	cssResp.Body.Close()
+	css := string(cssBytes)
+	for _, want := range []string{
+		`:root[data-theme="light"]{`,
+		`color-scheme:light;`,
+		`.theme-toggle{`,
+		`:root[data-theme="light"] #btn-search-gap{color:var(--accent)}`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("style.css missing %q", want)
+		}
+	}
+
+	// 3. Every UI page wires /assets/theme.js and the accessible toggle button without inline script/style.
+	client, _ := login(t, ts, readTok)
+	for _, tc := range []struct {
+		c    *http.Client
+		path string
+	}{
+		{ts.Client(), "/login"},
+		{client, "/investigate"},
+		{client, "/errors"},
+		{client, "/alerts"},
+		{client, "/admin/sources"},
+		{client, "/admin/ingest"},
+		{client, "/admin/tokens"},
+		{client, "/admin/health"},
+		{client, "/admin/updates"},
+	} {
+		resp, err := tc.c.Get(origin + tc.path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: status=%d want 200", tc.path, resp.StatusCode)
+		}
+		html := string(body)
+		for _, want := range []string{
+			`<script src="/assets/theme.js"></script>`,
+			`id="btn-theme-toggle"`,
+			`data-theme-toggle`,
+			`aria-pressed="false"`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Fatalf("GET %s missing %q", tc.path, want)
+			}
+		}
+		for _, forbid := range []string{` style="`, ` style='`, `onclick=`, `<script>`} {
+			if strings.Contains(html, forbid) {
+				t.Fatalf("GET %s contains forbidden CSP pattern %q", tc.path, forbid)
+			}
+		}
+	}
+}
