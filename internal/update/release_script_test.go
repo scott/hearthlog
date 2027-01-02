@@ -12,6 +12,8 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_AUTHOR_NAME=Ledge Test",
 		"GIT_AUTHOR_EMAIL=ledge-test@example.invalid",
 		"GIT_COMMITTER_NAME=Ledge Test",
@@ -31,6 +33,10 @@ func runNextReleaseVersion(t *testing.T, repoDir string) string {
 		t.Fatalf("resolve script path: %v", err)
 	}
 	cmd := exec.Command("bash", scriptPath, repoDir)
+	cmd.Env = append(os.Environ(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("next-release-version.sh failed: %v\n%s", err, out)
@@ -106,12 +112,17 @@ func TestNextReleaseVersionScript(t *testing.T) {
 		t.Fatalf("merge PR feat title: got %q want v0.14.0", got)
 	}
 
-	// 7. Non-feat merge commit with body mentioning "feat:" only in later prose stays patch.
+	// 7. Non-feat merge commit with large (>64 KiB) body mentioning "feat:" only in later prose stays patch and does not SIGPIPE.
 	runGit(t, dir, "tag", "v0.14.0")
-	commitFile(t, dir, "a.txt", "5\n", "fix(server): handle nil body\n\nFollow-up after feat: earlier change")
+	runGit(t, dir, "checkout", "-b", "branch-fix-large")
+	commitFile(t, dir, "d.txt", "fix\n", "fix(server): handle nil body")
+	runGit(t, dir, "checkout", "main")
+	commitFile(t, dir, "e.txt", "main2\n", "docs: note 2")
+	largeBody := "Merge pull request #100 from getledge/branch-fix-large\n\nfix(server): handle nil body\n\nfeat: mentioned only in prose\n" + strings.Repeat("padding line for >64KiB pipe buffer test\n", 2000)
+	runGit(t, dir, "merge", "--no-ff", "branch-fix-large", "-m", largeBody)
 	got = runNextReleaseVersion(t, dir)
 	if got != "v0.14.1" || !IsValidReleaseTag(got) {
-		t.Fatalf("non-feat commit mentioning feat in body: got %q want v0.14.1", got)
+		t.Fatalf("large non-feat merge commit: got %q want v0.14.1", got)
 	}
 
 	// 8. Breaking conventional commit (fix!:) bumps minor.
@@ -120,5 +131,15 @@ func TestNextReleaseVersionScript(t *testing.T) {
 	got = runNextReleaseVersion(t, dir)
 	if got != "v0.15.0" || !IsValidReleaseTag(got) {
 		t.Fatalf("breaking fix! commit: got %q want v0.15.0", got)
+	}
+
+	// 9. Re-running on an untagged older ancestor of LAST_TAG skips (never cuts a newer tag on older code).
+	commitFile(t, dir, "a.txt", "7\n", "fix: untagged C1")
+	olderSHA := runGit(t, dir, "rev-parse", "HEAD")
+	commitFile(t, dir, "a.txt", "8\n", "fix: newer C2")
+	runGit(t, dir, "tag", "v0.15.0")
+	runGit(t, dir, "checkout", "--detach", olderSHA)
+	if got := runNextReleaseVersion(t, dir); got != "" {
+		t.Fatalf("older untagged ancestor of LAST_TAG: got %q want empty", got)
 	}
 }

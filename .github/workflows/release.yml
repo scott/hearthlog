@@ -14,7 +14,7 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ github.ref == 'refs/heads/main' && 'main' || github.ref_name }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && format('dry-run-{0}', github.run_id) || (github.ref == 'refs/heads/main' && 'main' || github.ref_name) }}
   cancel-in-progress: false
 
 permissions:
@@ -86,7 +86,7 @@ jobs:
           elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ]; then
             VERSION="$(./scripts/next-release-version.sh)"
             if [ -z "$VERSION" ]; then
-              echo "HEAD is already tagged with a stable release; skipping."
+              echo "HEAD is already tagged or contained in a newer stable release; skipping."
               SKIP="true"
               PUBLISH="false"
               CREATE_TAG="false"
