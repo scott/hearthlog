@@ -29,7 +29,8 @@ scripts/build-release.sh <VERSION> <RELEASE_OUTPUT_DIR>
 scripts/build-cli-release.sh <VERSION> <RELEASE_OUTPUT_DIR>
 ```
 
-GitHub Releases (`.github/workflows/release.yml`, triggered on `v*` tags)
+GitHub Releases (`.github/workflows/release.yml`, triggered automatically on
+merges to `main` and on `v*` tags)
 builds the reproducible `linux/amd64` server binary on an Ubuntu 22.04 glibc
 2.35 baseline plus the pure-Go portable CLI binaries (`linux/amd64`,
 `linux/arm64`, `darwin/amd64`, `darwin/arm64`) and attaches a unified

@@ -2,6 +2,8 @@ name: release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -10,6 +12,10 @@ on:
         description: "Version string for dry-run build (e.g. v0.11.0-rc1); does not publish a GitHub Release"
         required: true
         type: string
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && format('dry-run-{0}', github.run_id) || (github.ref == 'refs/heads/main' && 'main' || github.ref_name) }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -63,30 +69,57 @@ jobs:
         id: meta
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="$INPUT_VERSION"
             PUBLISH="false"
-          else
-            VERSION="${GITHUB_REF_NAME}"
+            CREATE_TAG="false"
+            SKIP="false"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            VERSION="${REF_NAME}"
             PUBLISH="true"
-          fi
-          if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([._+-][A-Za-z0-9._+-]+)?$'; then
-            echo "ERROR: invalid release version: $VERSION" >&2
+            CREATE_TAG="false"
+            SKIP="false"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ]; then
+            VERSION="$(./scripts/next-release-version.sh)"
+            if [ -z "$VERSION" ]; then
+              echo "HEAD is already tagged or contained in a newer stable release; skipping."
+              SKIP="true"
+              PUBLISH="false"
+              CREATE_TAG="false"
+            else
+              SKIP="false"
+              PUBLISH="true"
+              CREATE_TAG="true"
+            fi
+          else
+            echo "ERROR: unsupported release trigger: ${EVENT_NAME} ${REF_TYPE} ${REF_NAME}" >&2
             exit 1
           fi
-          BUILD_TIME="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "build_time=$BUILD_TIME" >> "$GITHUB_OUTPUT"
+          if [ "$SKIP" != "true" ]; then
+            if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([._+-][A-Za-z0-9._+-]+)?$'; then
+              echo "ERROR: invalid release version: $VERSION" >&2
+              exit 1
+            fi
+            BUILD_TIME="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "build_time=$BUILD_TIME" >> "$GITHUB_OUTPUT"
+          fi
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "create_tag=$CREATE_TAG" >> "$GITHUB_OUTPUT"
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
       - name: Download and verify Go modules
+        if: steps.meta.outputs.skip != 'true'
         run: |
           go mod download
           go mod verify
 
       - name: Build reproducible server binary (linux/amd64, glibc 2.35 baseline via ubuntu:22.04)
+        if: steps.meta.outputs.skip != 'true'
         env:
           REL_VERSION: ${{ steps.meta.outputs.version }}
           REL_BUILD_TIME: ${{ steps.meta.outputs.build_time }}
@@ -118,6 +151,7 @@ jobs:
             ' -- "$REL_VERSION" "$REL_BUILD_TIME"
 
       - name: Verify server binary on Ubuntu 24.04 host and record glibc baseline
+        if: steps.meta.outputs.skip != 'true'
         env:
           REL_VERSION: ${{ steps.meta.outputs.version }}
         run: |
@@ -129,6 +163,7 @@ jobs:
           objdump -T "$SERVER_BIN" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 5
 
       - name: Build reproducible portable CLI binaries (linux & darwin, amd64 & arm64)
+        if: steps.meta.outputs.skip != 'true'
         env:
           REL_VERSION: ${{ steps.meta.outputs.version }}
           REL_BUILD_TIME: ${{ steps.meta.outputs.build_time }}
@@ -137,6 +172,7 @@ jobs:
           ./scripts/build-cli-release.sh "$REL_VERSION" "$OUT_DIR" "$REL_BUILD_TIME"
 
       - name: Verify unified SHA256SUMS
+        if: steps.meta.outputs.skip != 'true'
         run: |
           OUT_DIR="${RUNNER_TEMP}/ledge-release"
           cd "$OUT_DIR"
@@ -144,10 +180,12 @@ jobs:
           sha256sum -c SHA256SUMS
 
       - name: Publish GitHub Release
-        if: steps.meta.outputs.publish == 'true'
+        if: steps.meta.outputs.skip != 'true' && steps.meta.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REL_VERSION: ${{ steps.meta.outputs.version }}
+          CREATE_TAG: ${{ steps.meta.outputs.create_tag }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
           OUT_DIR="${RUNNER_TEMP}/ledge-release"
           VERSION="$REL_VERSION"
@@ -155,7 +193,19 @@ jobs:
           case "$VERSION" in
             *-*) PRERELEASE_FLAG="--prerelease" ;;
           esac
-          if gh release view "$VERSION" >/dev/null 2>&1; then
+          if [ "$CREATE_TAG" = "true" ]; then
+            gh release create "$VERSION" \
+              --target "$TARGET_SHA" \
+              --title "Ledge ${VERSION}" \
+              --generate-notes \
+              $PRERELEASE_FLAG \
+              "${OUT_DIR}/ledge-${VERSION}-linux-amd64" \
+              "${OUT_DIR}/ledge-cli-${VERSION}-linux-amd64" \
+              "${OUT_DIR}/ledge-cli-${VERSION}-linux-arm64" \
+              "${OUT_DIR}/ledge-cli-${VERSION}-darwin-amd64" \
+              "${OUT_DIR}/ledge-cli-${VERSION}-darwin-arm64" \
+              "${OUT_DIR}/SHA256SUMS"
+          elif gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" --clobber \
               "${OUT_DIR}/ledge-${VERSION}-linux-amd64" \
               "${OUT_DIR}/ledge-cli-${VERSION}-linux-amd64" \
