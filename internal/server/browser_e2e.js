@@ -1073,6 +1073,41 @@ async function main() {
     if (darkAgain.attr !== 'dark' || darkAgain.pressed !== 'false' || darkAgain.stored !== 'dark' || darkAgain.bg !== 'rgb(17, 21, 39)') {
       throw new Error('dark theme toggle back failed: ' + JSON.stringify(darkAgain));
     }
+
+    // Verify Admin Theme selector: custom dark (Tokyo Night), custom light (Solarized Light), System, and back to Dark.
+    await send('Page.navigate', { url: BASE + '/admin/theme' }, session);
+    await waitFn(send, session, `document.getElementById('theme-opt-tokyo-night') && document.getElementById('theme-opt-system') ? 'ok' : ''`);
+    await domClick(send, session, '#theme-opt-tokyo-night');
+    const tokyo = await ev(send, session, `({
+      theme: document.documentElement.getAttribute('data-theme'),
+      scheme: document.documentElement.getAttribute('data-color-scheme'),
+      pref: document.documentElement.getAttribute('data-theme-pref'),
+      pressed: document.getElementById('theme-opt-tokyo-night')?.getAttribute('aria-pressed'),
+      bg: getComputedStyle(document.body).backgroundColor
+    })`);
+    if (tokyo.theme !== 'tokyo-night' || tokyo.scheme !== 'dark' || tokyo.pref !== 'tokyo-night' || tokyo.pressed !== 'true' || tokyo.bg !== 'rgb(26, 27, 38)') {
+      throw new Error('tokyo-night theme did not apply: ' + JSON.stringify(tokyo));
+    }
+    await domClick(send, session, '#theme-opt-solarized-light');
+    const solar = await ev(send, session, `({
+      theme: document.documentElement.getAttribute('data-theme'),
+      scheme: document.documentElement.getAttribute('data-color-scheme'),
+      togglePressed: document.getElementById('btn-theme-toggle')?.getAttribute('aria-pressed'),
+      bg: getComputedStyle(document.body).backgroundColor
+    })`);
+    if (solar.theme !== 'solarized-light' || solar.scheme !== 'light' || solar.togglePressed !== 'true' || solar.bg !== 'rgb(253, 246, 227)') {
+      throw new Error('solarized-light theme did not apply: ' + JSON.stringify(solar));
+    }
+    await domClick(send, session, '#theme-opt-system');
+    const sysState = await ev(send, session, `({
+      pref: document.documentElement.getAttribute('data-theme-pref'),
+      theme: document.documentElement.getAttribute('data-theme'),
+      pressed: document.getElementById('theme-opt-system')?.getAttribute('aria-pressed')
+    })`);
+    if (sysState.pref !== 'system' || (sysState.theme !== 'light' && sysState.theme !== 'dark') || sysState.pressed !== 'true') {
+      throw new Error('system theme mode did not apply: ' + JSON.stringify(sysState));
+    }
+    await domClick(send, session, '#theme-opt-dark');
     await send('Page.navigate', { url: BASE + '/investigate' }, session);
     await waitFn(send, session, `document.getElementById('btn-search') ? 'ok' : ''`);
 

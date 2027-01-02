@@ -59,7 +59,7 @@ func TestAdminConsoleLeftRailRoutesAndRBAC(t *testing.T) {
 	}
 
 	// All new Admin routes reject anon (401) and reader (403).
-	adminPaths := []string{"/admin", "/admin/sources", "/admin/ingest", "/admin/tokens", "/admin/health", "/admin/updates", "/admin/updates/status"}
+	adminPaths := []string{"/admin", "/admin/sources", "/admin/ingest", "/admin/tokens", "/admin/health", "/admin/theme", "/admin/updates", "/admin/updates/status"}
 	for _, p := range adminPaths {
 		rdResp, err := rdClient.Get(origin + p)
 		if err != nil {
@@ -91,6 +91,7 @@ func TestAdminConsoleLeftRailRoutesAndRBAC(t *testing.T) {
 		{"/admin/ingest", "Ledge - Admin · Ingest Setup", `href="/admin/ingest" aria-current="page"`},
 		{"/admin/tokens", "Ledge - Admin · API Tokens", `href="/admin/tokens" aria-current="page"`},
 		{"/admin/health", "Ledge - Admin · SQLite Health", `href="/admin/health" aria-current="page"`},
+		{"/admin/theme", "Ledge - Admin · Theme", `href="/admin/theme" aria-current="page"`},
 		{"/admin/updates", "Ledge - Admin · Updates", `href="/admin/updates" aria-current="page"`},
 	}
 	for _, tc := range sections {
@@ -208,5 +209,64 @@ func TestAdminHealthAlarmSummary(t *testing.T) {
 	})
 	if !on || !strings.Contains(msg, "Disk Guard") || !strings.Contains(msg, "Retention") {
 		t.Fatalf("unexpected alarm summary: on=%v msg=%q", on, msg)
+	}
+}
+
+func TestAdminThemeSectionRendersModesAndCustomPresets(t *testing.T) {
+	_, ts, readTok, _, _ := newTestApp(t)
+	origin := "http://" + ts.Listener.Addr().String()
+	client, _ := login(t, ts, readTok)
+
+	resp, err := client.Get(origin + "/admin/theme")
+	if err != nil {
+		t.Fatalf("GET /admin/theme: %v", err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /admin/theme: status=%d want 200", resp.StatusCode)
+	}
+	html := string(b)
+
+	// Base appearance modes (dark / light / system) and custom IDE / agent tool presets.
+	modes := []string{"dark", "light", "system"}
+	customs := []string{
+		"claude", "cursor", "tokyo-night", "catppuccin-mocha",
+		"gruvbox-dark", "dracula", "nord",
+		"github-light", "catppuccin-latte", "solarized-light",
+	}
+	for _, id := range append(modes, customs...) {
+		want := `data-theme-select="` + id + `"`
+		if !strings.Contains(html, want) {
+			t.Fatalf("GET /admin/theme missing %q", want)
+		}
+	}
+	for _, want := range []string{
+		`data-theme-active-label`,
+		`data-theme-system-label`,
+		`IDE &amp; Agent Coding Themes`,
+		`Live Log Palette Preview`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("GET /admin/theme missing %q", want)
+		}
+	}
+	if strings.Contains(html, ` style="`) || strings.Contains(html, ` style='`) {
+		t.Fatalf("GET /admin/theme must not contain inline style attributes")
+	}
+
+	// Verify style.css defines every custom theme selector and swatch class.
+	cssBytes, err := embedFS.ReadFile("web/style.css")
+	if err != nil {
+		t.Fatalf("read style.css: %v", err)
+	}
+	css := string(cssBytes)
+	for _, id := range customs {
+		if !strings.Contains(css, `:root[data-theme="`+id+`"]{`) {
+			t.Fatalf("style.css missing custom theme definition for %q", id)
+		}
+		if !strings.Contains(css, `.swatch-`+id+`{`) {
+			t.Fatalf("style.css missing swatch definition for %q", id)
+		}
 	}
 }

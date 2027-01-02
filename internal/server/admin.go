@@ -165,6 +165,14 @@ func (s *Server) adminHealthGET(w http.ResponseWriter, r *http.Request) {
 	s.renderAdminPage(w, r, sess, adminView{Section: "health"}, http.StatusOK)
 }
 
+func (s *Server) adminThemeGET(w http.ResponseWriter, r *http.Request) {
+	sess, ok := s.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	s.renderAdminPage(w, r, sess, adminView{Section: "theme"}, http.StatusOK)
+}
+
 func (s *Server) adminSourcesPOST(w http.ResponseWriter, r *http.Request) {
 	sess, ok := s.requireOperator(w, r)
 	if !ok {
@@ -549,6 +557,8 @@ func adminPageTitle(section string) string {
 		return "Ledge - Admin · API Tokens"
 	case "health":
 		return "Ledge - Admin · SQLite Health"
+	case "theme":
+		return "Ledge - Admin · Theme"
 	case "updates":
 		return "Ledge - Admin · Updates"
 	default:

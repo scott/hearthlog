@@ -1976,3 +1976,120 @@ test('theme.js defaults to dark, toggles light/dark, persists, syncs tabs, and f
   e4.docListeners.click[0]({ target: e4.btn });
   assert.strictEqual(e4.rootAttrs['data-theme'], 'light');
 });
+
+test('theme.js supports system preference, live OS changes, custom IDE themes, and storage clear', () => {
+  const THEME_PATH = 'internal/server/web/theme.js';
+  const src = fs.readFileSync(THEME_PATH, 'utf8');
+
+  function makeRichThemeEnv(opts) {
+    const store = Object.create(null);
+    if (opts && opts.initial !== undefined) store.ledge_theme = opts.initial;
+    const rootAttrs = Object.create(null);
+    const makeBtn = (attrs) => {
+      const a = Object.assign(Object.create(null), attrs);
+      const classes = new Set();
+      return {
+        parentNode: null,
+        attrs: a,
+        classes,
+        classList: {
+          toggle(name, on) { if (on) classes.add(name); else classes.delete(name); }
+        },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null; },
+        setAttribute(k, v) { a[k] = String(v); }
+      };
+    };
+    const toggleBtn = makeBtn({ 'data-theme-toggle': '' });
+    const selectBtns = ['dark', 'light', 'system', 'claude', 'tokyo-night', 'solarized-light'].map((id) =>
+      makeBtn({ 'data-theme-select': id })
+    );
+    const byId = Object.fromEntries(selectBtns.map((b) => [b.attrs['data-theme-select'], b]));
+    const activeLabel = { textContent: '' };
+    const sysLabel = { textContent: '' };
+    const docListeners = {};
+    const winListeners = {};
+    const mediaListeners = [];
+    const media = {
+      matches: !!(opts && opts.osLight),
+      addEventListener(ev, cb) { if (ev === 'change') mediaListeners.push(cb); }
+    };
+    const doc = {
+      readyState: 'complete',
+      documentElement: {
+        setAttribute(k, v) { rootAttrs[k] = String(v); },
+        getAttribute(k) { return rootAttrs[k] || null; }
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-theme-toggle]') return [toggleBtn];
+        if (sel === '[data-theme-select]') return selectBtns;
+        if (sel === '[data-theme-active-label]') return [activeLabel];
+        if (sel === '[data-theme-system-label]') return [sysLabel];
+        return [];
+      },
+      addEventListener(ev, cb) { (docListeners[ev] = docListeners[ev] || []).push(cb); }
+    };
+    const localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem(k, v) { store[k] = String(v); },
+      clear() { for (const k of Object.keys(store)) delete store[k]; }
+    };
+    const win = {
+      localStorage,
+      matchMedia(q) { return q === '(prefers-color-scheme: light)' ? media : { matches: false }; },
+      addEventListener(ev, cb) { (winListeners[ev] = winListeners[ev] || []).push(cb); }
+    };
+    vm.runInNewContext(src, { document: doc, window: win });
+    return { store, rootAttrs, toggleBtn, byId, activeLabel, sysLabel, media, mediaListeners, docListeners, winListeners };
+  }
+
+  // 1. System mode resolves OS light/dark and reacts live to matchMedia changes.
+  const env = makeRichThemeEnv({ initial: 'system', osLight: true });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'light');
+  assert.strictEqual(env.rootAttrs['data-color-scheme'], 'light');
+  assert.strictEqual(env.rootAttrs['data-theme-pref'], 'system');
+  assert.strictEqual(env.byId.system.attrs['aria-pressed'], 'true');
+  assert.strictEqual(env.byId.system.classes.has('theme-option-active'), true);
+  assert.strictEqual(env.activeLabel.textContent, 'System (Light)');
+  assert.strictEqual(env.sysLabel.textContent, 'OS: Light');
+
+  env.media.matches = false;
+  env.mediaListeners[0]();
+  assert.strictEqual(env.rootAttrs['data-theme'], 'dark');
+  assert.strictEqual(env.rootAttrs['data-color-scheme'], 'dark');
+  assert.strictEqual(env.rootAttrs['data-theme-pref'], 'system');
+  assert.strictEqual(env.activeLabel.textContent, 'System (Dark)');
+  assert.strictEqual(env.sysLabel.textContent, 'OS: Dark');
+
+  // 2. Selecting a custom dark IDE theme (tokyo-night) applies and persists.
+  const childSpan = { parentNode: env.byId['tokyo-night'], getAttribute() { return null; } };
+  env.docListeners.click[0]({ target: childSpan });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'tokyo-night');
+  assert.strictEqual(env.rootAttrs['data-color-scheme'], 'dark');
+  assert.strictEqual(env.rootAttrs['data-theme-pref'], 'tokyo-night');
+  assert.strictEqual(env.store.ledge_theme, 'tokyo-night');
+  assert.strictEqual(env.byId['tokyo-night'].attrs['aria-pressed'], 'true');
+  assert.strictEqual(env.byId.system.attrs['aria-pressed'], 'false');
+  assert.strictEqual(env.activeLabel.textContent, 'Tokyo Night');
+
+  // 3. Selecting a custom light IDE theme (solarized-light) sets light color-scheme and topbar toggle flips to dark.
+  env.docListeners.click[0]({ target: env.byId['solarized-light'] });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'solarized-light');
+  assert.strictEqual(env.rootAttrs['data-color-scheme'], 'light');
+  assert.strictEqual(env.toggleBtn.attrs['aria-pressed'], 'true');
+  assert.strictEqual(env.activeLabel.textContent, 'Solarized Light');
+  env.docListeners.click[0]({ target: env.toggleBtn });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'dark');
+  assert.strictEqual(env.rootAttrs['data-color-scheme'], 'dark');
+  assert.strictEqual(env.store.ledge_theme, 'dark');
+
+  // 4. Prototype keys normalize safely to dark; storage clear (key === null) resets to default dark.
+  env.winListeners.storage[0]({ key: 'ledge_theme', newValue: 'constructor' });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'dark');
+  env.docListeners.click[0]({ target: env.byId.claude });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'claude');
+  env.store.ledge_theme = undefined;
+  delete env.store.ledge_theme;
+  env.winListeners.storage[0]({ key: null, newValue: null });
+  assert.strictEqual(env.rootAttrs['data-theme'], 'dark');
+  assert.strictEqual(env.rootAttrs['data-theme-pref'], 'dark');
+});
