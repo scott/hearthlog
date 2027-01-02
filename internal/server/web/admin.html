@@ -34,6 +34,12 @@
 {{if .UpdateAvailable}}<span class="rail-count rail-count-accent">New</span>{{end}}
 </a>
 </div>
+<div class="admin-rail-group">
+<div class="admin-rail-label">Interface</div>
+<a class="admin-rail-link{{if eq .ActiveSection "theme"}} admin-rail-active{{end}}" href="/admin/theme"{{if eq .ActiveSection "theme"}} aria-current="page"{{end}}>
+<span>Theme</span>
+</a>
+</div>
 </aside>
 {{end}}
 
@@ -565,6 +571,228 @@ OTEL_EXPORTER_OTLP_LOGS_HEADERS="Authorization=Bearer &lt;SOURCE_WRITE_TOKEN&gt;
 </div>
 </section>
 {{end}}
+{{end}}
+
+{{if eq .Section "theme"}}
+<div class="page-head">
+<div>
+<h2 class="page-title">Theme</h2>
+<p class="page-sub">Choose Light, Dark, or System appearance, or switch to a palette inspired by popular IDEs and AI coding tools.</p>
+</div>
+<div class="page-head-actions">
+<span class="badge b-info" data-theme-active-label>Dark</span>
+</div>
+</div>
+
+<section class="card">
+<div class="panel-header">
+<div class="panel-header-left">
+<h3 class="section-h">Appearance Mode</h3>
+</div>
+<span class="meta-muted">Saved in this browser · syncs across tabs</span>
+</div>
+<div class="detail-body-inner">
+<div class="theme-mode-grid" role="group" aria-label="Appearance mode">
+<button type="button" id="theme-opt-dark" class="theme-option-card swatch-dark" data-theme-select="dark" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Dark</span>
+<span class="badge">Default</span>
+</div>
+<span class="theme-option-desc">Ledge navy-slate dark palette for low-light log triage.</span>
+</button>
+
+<button type="button" id="theme-opt-light" class="theme-option-card swatch-light" data-theme-select="light" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Light</span>
+<span class="badge b-info">Light</span>
+</div>
+<span class="theme-option-desc">Crisp cool-slate daylight palette with high-contrast text.</span>
+</button>
+
+<button type="button" id="theme-opt-system" class="theme-option-card" data-theme-select="system" aria-pressed="false">
+<div class="theme-preview-split" aria-hidden="true">
+<div class="theme-preview-half-dark"><span class="tp-split-accent-dark"></span><span class="tp-split-line-dark"></span></div>
+<div class="theme-preview-half-light"><span class="tp-split-accent-light"></span><span class="tp-split-line-light"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">System</span>
+<span class="badge" data-theme-system-label>OS: Dark</span>
+</div>
+<span class="theme-option-desc">Automatically follows your OS light or dark preference.</span>
+</button>
+</div>
+</div>
+</section>
+
+<section class="card">
+<div class="panel-header">
+<div class="panel-header-left">
+<h3 class="section-h">IDE &amp; Agent Coding Themes</h3>
+<span class="badge b-info">10 presets</span>
+</div>
+<span class="meta-muted">Click any preset to apply immediately</span>
+</div>
+<div class="detail-body-inner">
+<div class="theme-preset-grid" role="group" aria-label="IDE and agent coding tool themes">
+<button type="button" id="theme-opt-claude" class="theme-option-card swatch-claude" data-theme-select="claude" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Claude Warm</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Warm charcoal &amp; terracotta inspired by Claude Code.</span>
+</button>
+
+<button type="button" id="theme-opt-cursor" class="theme-option-card swatch-cursor" data-theme-select="cursor" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Cursor Dark</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Minimal obsidian graphite &amp; sky blue inspired by Cursor IDE.</span>
+</button>
+
+<button type="button" id="theme-opt-tokyo-night" class="theme-option-card swatch-tokyo-night" data-theme-select="tokyo-night" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Tokyo Night</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Deep indigo &amp; electric cyan from VS Code, Neovim &amp; Ghostty.</span>
+</button>
+
+<button type="button" id="theme-opt-catppuccin-mocha" class="theme-option-card swatch-catppuccin-mocha" data-theme-select="catppuccin-mocha" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Catppuccin Mocha</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Soothing pastel dark surfaces popular in Zed, Neovim &amp; VS Code.</span>
+</button>
+
+<button type="button" id="theme-opt-gruvbox-dark" class="theme-option-card swatch-gruvbox-dark" data-theme-select="gruvbox-dark" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Gruvbox Dark</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Retro warm sand &amp; amber from Vim, Neovim &amp; terminal tools.</span>
+</button>
+
+<button type="button" id="theme-opt-dracula" class="theme-option-card swatch-dracula" data-theme-select="dracula" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Dracula</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">High-contrast violet, cyan &amp; neon green classic IDE palette.</span>
+</button>
+
+<button type="button" id="theme-opt-nord" class="theme-option-card swatch-nord" data-theme-select="nord" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Nord</span>
+<span class="badge">Dark</span>
+</div>
+<span class="theme-option-desc">Arctic polar-night slate &amp; frost accents from JetBrains &amp; Neovim.</span>
+</button>
+
+<button type="button" id="theme-opt-github-light" class="theme-option-card swatch-github-light" data-theme-select="github-light" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">GitHub Light</span>
+<span class="badge b-info">Light</span>
+</div>
+<span class="theme-option-desc">Clean daylight surfaces &amp; blue accents from GitHub &amp; VS Code.</span>
+</button>
+
+<button type="button" id="theme-opt-catppuccin-latte" class="theme-option-card swatch-catppuccin-latte" data-theme-select="catppuccin-latte" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Catppuccin Latte</span>
+<span class="badge b-info">Light</span>
+</div>
+<span class="theme-option-desc">Soft daylight lavender &amp; pastel contrasts from Zed &amp; VS Code.</span>
+</button>
+
+<button type="button" id="theme-opt-solarized-light" class="theme-option-card swatch-solarized-light" data-theme-select="solarized-light" aria-pressed="false">
+<div class="theme-preview-box" aria-hidden="true">
+<div class="theme-preview-bar"><span class="theme-preview-dots"><span class="theme-preview-dot tp-dot-accent"></span><span class="theme-preview-dot tp-dot-ok"></span><span class="theme-preview-dot tp-dot-warn"></span><span class="theme-preview-dot tp-dot-err"></span></span></div>
+<div class="theme-preview-lines"><span class="theme-preview-line theme-preview-line-accent"></span><span class="theme-preview-line"></span><span class="theme-preview-line theme-preview-line-short"></span></div>
+</div>
+<div class="theme-option-head">
+<span class="theme-option-name">Solarized Light</span>
+<span class="badge b-info">Light</span>
+</div>
+<span class="theme-option-desc">Warm parchment low-glare daylight theme for long sessions.</span>
+</button>
+</div>
+</div>
+</section>
+
+<section class="card">
+<div class="panel-header">
+<div class="panel-header-left">
+<h3 class="section-h">Live Log Palette Preview</h3>
+</div>
+<span class="meta-muted">Updates immediately as you select a theme</span>
+</div>
+<div class="theme-live-preview">
+<div class="theme-live-badges">
+<span class="severity sev-trace">TRACE</span>
+<span class="severity sev-debug">DEBUG</span>
+<span class="severity sev-info">INFO</span>
+<span class="severity sev-warn">WARN</span>
+<span class="severity sev-error">ERROR</span>
+<span class="severity sev-fatal">FATAL</span>
+<span class="trace-badge">trace:4bf92f35</span>
+<span class="badge b-ok">Healthy</span>
+<span class="badge b-purple">read</span>
+</div>
+<div class="theme-live-row">
+<span class="meta-muted">12:04:19.284</span>
+<span class="severity sev-error">ERROR</span>
+<span class="src-chip">demo-api (staging)</span>
+<span>upstream payment timeout</span>
+<span class="key">http.status</span>=<span class="avalue">504</span>
+</div>
+</div>
+</section>
 {{end}}
 
 {{if eq .Section "updates"}}

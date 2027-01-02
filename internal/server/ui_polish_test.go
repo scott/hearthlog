@@ -626,6 +626,7 @@ func TestThemeAssetToggleAndLightCSS(t *testing.T) {
 		{client, "/admin/ingest"},
 		{client, "/admin/tokens"},
 		{client, "/admin/health"},
+		{client, "/admin/theme"},
 		{client, "/admin/updates"},
 	} {
 		resp, err := tc.c.Get(origin + tc.path)
