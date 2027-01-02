@@ -101,7 +101,7 @@ See [docs/SHIPPER.md](docs/SHIPPER.md) for the complete shipper specification, C
 
 ### 1. Install a Server (`linux/amd64` VPS + Caddy Auto-HTTPS)
 
-Prebuilt, SHA-256 verified server and portable CLI binaries are published via GitHub Releases (`.github/workflows/release.yml` on `v*` tags), so target hosts do not need Go or `gcc`:
+Prebuilt, SHA-256 verified server and portable CLI binaries are published via GitHub Releases (`.github/workflows/release.yml`, automatically on merges to `main` and on `v*` tags), so target hosts do not need Go or `gcc`:
 
 ```bash
 # Interactive server install (prompts for domain or public IP cert + owner username):
